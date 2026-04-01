@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vehicle Dashboard</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <style>
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background: #0d0d0d;
+            color: #f0f0f0;
+            font-family: system-ui, sans-serif;
+            padding: 16px;
+        }
+
+        .grid-top {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .grid-bot {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .card {
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .card-label {
+            font-size: 11px;
+            font-weight: 500;
+            color: #888;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            padding: 12px 14px 4px;
+        }
+
+        .card-body {
+            padding: 4px 14px 14px;
+        }
+
+        .big-num {
+            font-size: 38px;
+            font-weight: 500;
+            color: #f0f0f0;
+            line-height: 1;
+        }
+
+        .unit {
+            font-size: 14px;
+            color: #888;
+            margin-left: 5px;
+        }
+
+        .bar-track {
+            height: 4px;
+            background: #2a2a2a;
+            border-radius: 2px;
+            overflow: hidden;
+            margin-top: 12px;
+        }
+
+        .bar-fill {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 0.6s ease;
+        }
+
+        .bar-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 4px;
+        }
+
+        .bar-labels span {
+            font-size: 11px;
+            color: #555;
+        }
+
+        .status-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .dot-green {
+            background: #1D9E75;
+        }
+
+        .dot-orange {
+            background: #EF9F27;
+        }
+
+        .dot-red {
+            background: #E24B4A;
+        }
+
+        .status-txt {
+            font-size: 12px;
+        }
+
+        #map {
+            width: 100%;
+            height: 260px;
+        }
+
+        .gauge-wrap {
+            display: flex;
+            justify-content: center;
+            padding: 8px 14px 0;
+        }
+
+        .gauge-footer {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #888;
+            padding: 8px 14px 14px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="grid-top">
+
+        <div class="card">
+            <div class="card-label">Acceleration</div>
+            <div class="card-body">
+                <div style="display:flex;align-items:baseline;">
+                    <span class="big-num" id="speed-val">0</span><span class="unit">km/h</span>
+                </div>
+                <div class="bar-track">
+                    <div class="bar-fill" id="speed-bar" style="width:0%;background:#378ADD;"></div>
+                </div>
+                <div class="bar-labels"><span>0</span><span>120</span></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-label">Engine Temp</div>
+            <div class="card-body">
+                <div style="display:flex;align-items:baseline;">
+                    <span class="big-num" id="temp-val">0</span><span class="unit">°C</span>
+                </div>
+                <div class="status-row">
+                    <div class="dot dot-green" id="temp-dot"></div>
+                    <span class="status-txt" id="temp-status" style="color:#1D9E75;">Normal</span>
+                </div>
+                <div class="bar-track">
+                    <div class="bar-fill" id="temp-bar" style="width:0%;background:#1D9E75;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-label">Odometer</div>
+            <div class="card-body">
+                <div style="display:flex;align-items:baseline;">
+                    <span class="big-num" id="odo-val">0</span><span class="unit">km</span>
+                </div>
+                <div class="status-row">
+                    <div class="dot dot-green"></div>
+                    <span class="status-txt" style="color:#1D9E75;">Live tracking</span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="grid-bot">
+
+        <div class="card">
+            <div class="card-label">Location</div>
+            <div id="map"></div>
+        </div>
+
+        <div class="card">
+            <div class="card-label">Speed Gauge</div>
+            <div class="gauge-wrap">
+                <svg width="220" height="140" viewBox="0 0 220 140" overflow="visible">
+                    <path d="M25,120 A85,85 0 0,1 195,120" fill="none" stroke="#2a2a2a" stroke-width="14"
+                        stroke-linecap="round" />
+                    <path id="arc-fill" d="M25,120 A85,85 0 0,1 195,120" fill="none" stroke="#378ADD" stroke-width="14"
+                        stroke-linecap="round" stroke-dasharray="267" stroke-dashoffset="267" />
+                    <text x="110" y="108" text-anchor="middle" font-size="30" font-weight="500" fill="#f0f0f0"
+                        id="gauge-num">0</text>
+                    <text x="110" y="126" text-anchor="middle" font-size="11" fill="#888">km/h</text>
+                    <text x="22" y="138" text-anchor="middle" font-size="10" fill="#555">0</text>
+                    <text x="198" y="138" text-anchor="middle" font-size="10" fill="#555">120</text>
+                </svg>
+            </div>
+            <div class="gauge-footer">
+                <span>Avg: <span id="avg-speed">—</span></span>
+                <span>Max: <span id="max-speed">—</span></span>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        var map = L.map('map', { zoomControl: false, attributionControl: false }).setView([18.5204, 73.8567], 12);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+        let marker, circle, zoomed;
+
+        var speedHistory = [];
+        var maxSpeed = 0;
+
+        function updateSpeed(speed) {
+            speed = Math.round(speed);
+            document.getElementById('speed-val').textContent = speed;
+            document.getElementById('gauge-num').textContent = speed;
+            document.getElementById('speed-bar').style.width = Math.min(speed / 120 * 100, 100) + '%';
+            var offset = 267 - (speed / 120) * 267;
+            document.getElementById('arc-fill').setAttribute('stroke-dashoffset', Math.max(0, offset));
+            speedHistory.push(speed);
+            if (speed > maxSpeed) maxSpeed = speed;
+            var avg = Math.round(speedHistory.reduce((a, b) => a + b, 0) / speedHistory.length);
+            document.getElementById('avg-speed').textContent = avg + ' km/h';
+            document.getElementById('max-speed').textContent = maxSpeed + ' km/h';
+        }
+
+        function updateTemp(temp) {
+            temp = Math.round(temp);
+            document.getElementById('temp-val').textContent = temp;
+            var pct = Math.min(temp / 120 * 100, 100);
+            var bar = document.getElementById('temp-bar');
+            var dot = document.getElementById('temp-dot');
+            var status = document.getElementById('temp-status');
+            if (temp > 100) {
+                bar.style.background = '#E24B4A';
+                dot.className = 'dot dot-red';
+                status.style.color = '#E24B4A';
+                status.textContent = 'Overheating';
+            } else if (temp > 90) {
+                bar.style.background = '#EF9F27';
+                dot.className = 'dot dot-orange';
+                status.style.color = '#EF9F27';
+                status.textContent = 'High';
+            } else {
+                bar.style.background = '#1D9E75';
+                dot.className = 'dot dot-green';
+                status.style.color = '#1D9E75';
+                status.textContent = 'Normal';
+            }
+            bar.style.width = pct + '%';
+        }
+
+        function updateLocation(lat, lng) {
+            if (marker) {
+                map.removeLayer(marker);
+                map.removeLayer(circle);
+            }
+
+            map.setView([lat, lng]);
+            marker = L.marker([lat, lng]).addTo(map);
+            circle = L.circle([lat, lng], { radius: 2000 }).addTo(map);
+        }
+
+        function updateOdo(val) {
+            document.getElementById('odo-val').textContent = Math.round(val).toLocaleString();
+        }
+
+        setInterval(function () {
+            fetch('/data')
+                .then(r => r.json())
+                .then(data => {
+                    updateSpeed(data.speed);
+                    updateTemp(data.temp);
+                    updateLocation(data.lat, data.long);
+                    updateOdo(data.odometer || 0);
+                });
+        }, 2000);
+    </script>
+
+</body>
+
+</html>
